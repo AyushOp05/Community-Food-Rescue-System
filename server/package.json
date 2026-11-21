@@ -1,0 +1,17 @@
+{
+  "name": "food-rescue-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Express REST API for the Community Food Rescue System",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "morgan": "^1.10.0"
+  }
+}

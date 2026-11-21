@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.*
+*.log
+*.tmp
+
+# Runtime data created by the API on first run (delete it to reset to the seed data)
+server/src/data/db.json
+
+.vercel
