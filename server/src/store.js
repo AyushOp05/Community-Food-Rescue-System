@@ -31,6 +31,62 @@ function load() {
     if (!Array.isArray(parsed.records) || !Array.isArray(parsed.feedback)) {
       throw new Error("db.json has an unexpected shape");
     }
+    // Backfill newer collections and missing coordinates/timings if an older db.json exists.
+    let migrated = false;
+    if (!Array.isArray(parsed.users) || !Array.isArray(parsed.eatingPlaces)) {
+      const seeded = buildSeed();
+      if (!Array.isArray(parsed.users)) {
+        parsed.users = seeded.users;
+        parsed.nextUserId = seeded.nextUserId;
+        migrated = true;
+      }
+      if (!Array.isArray(parsed.eatingPlaces)) {
+        parsed.eatingPlaces = seeded.eatingPlaces;
+        parsed.nextPlaceId = seeded.nextPlaceId;
+        migrated = true;
+      }
+    }
+    for (const r of parsed.records) {
+      if (typeof r.lat !== "number" || typeof r.lng !== "number") {
+        const loc = String(r.location || "").toLowerCase();
+        if (loc.includes("yelahanka") || loc.includes("avalahalli") || loc.includes("bms")) {
+          r.lat = 13.1339;
+          r.lng = 77.568;
+          r.destinationPlaceId = r.destinationPlaceId || 5;
+        } else {
+          r.lat = 13.035;
+          r.lng = 77.595;
+          r.destinationPlaceId = r.destinationPlaceId || 1;
+        }
+        migrated = true;
+      }
+      if (!r.preparedAt) {
+        r.preparedAt = r.createdAt || new Date().toISOString();
+        migrated = true;
+      }
+      if (!r.expiresAt) {
+        const base = new Date(r.preparedAt).getTime();
+        const hours = r.category === "Cooked Meals" ? 4 : r.category === "Bakery" ? 12 : 24;
+        r.expiresAt = new Date(base + hours * 3_600_000).toISOString();
+        migrated = true;
+      }
+    }
+    if (!Array.isArray(parsed.alerts) || !Array.isArray(parsed.recurring)) {
+      const seeded = buildSeed();
+      if (!Array.isArray(parsed.alerts)) {
+        parsed.alerts = seeded.alerts;
+        parsed.nextAlertId = seeded.nextAlertId;
+        migrated = true;
+      }
+      if (!Array.isArray(parsed.recurring)) {
+        parsed.recurring = seeded.recurring;
+        parsed.nextRecurringId = seeded.nextRecurringId;
+        migrated = true;
+      }
+    }
+    if (migrated) {
+      fs.writeFileSync(DB_FILE, JSON.stringify(parsed, null, 2));
+    }
     return parsed;
   } catch (err) {
     if (err.code !== "ENOENT") {
@@ -98,5 +154,78 @@ export const store = {
     db.feedback.push(entry);
     await persist();
     return entry;
+  },
+
+  // ---- users ----
+  findUserByEmail(email) {
+    const needle = String(email || "").trim().toLowerCase();
+    return db.users.find((u) => u.email.toLowerCase() === needle) || null;
+  },
+  findUserById(id) {
+    return db.users.find((u) => u.id === id) || null;
+  },
+  async createUser(data) {
+    const user = {
+      id: db.nextUserId++,
+      ...data,
+      email: data.email.toLowerCase(),
+      createdAt: new Date().toISOString(),
+    };
+    db.users.push(user);
+    await persist();
+    return user;
+  },
+
+  // ---- eating places ----
+  listPlaces() {
+    return db.eatingPlaces;
+  },
+  getPlace(id) {
+    return db.eatingPlaces.find((p) => p.id === id) || null;
+  },
+  async createPlace(data) {
+    const place = {
+      id: db.nextPlaceId++,
+      ...data,
+    };
+    db.eatingPlaces.push(place);
+    await persist();
+    return place;
+  },
+
+  // ---- alerts ----
+  listAlerts() {
+    return db.alerts || [];
+  },
+  async createAlert(message, kind = "info") {
+    if (!Array.isArray(db.alerts)) db.alerts = [];
+    if (!db.nextAlertId) db.nextAlertId = 1;
+    const alert = {
+      id: db.nextAlertId++,
+      message,
+      kind,
+      createdAt: new Date().toISOString(),
+    };
+    db.alerts.unshift(alert);
+    db.alerts = db.alerts.slice(0, 20);
+    await persist();
+    return alert;
+  },
+
+  // ---- recurring schedules ----
+  listRecurring() {
+    return db.recurring || [];
+  },
+  async createRecurring(data) {
+    if (!Array.isArray(db.recurring)) db.recurring = [];
+    if (!db.nextRecurringId) db.nextRecurringId = 1;
+    const item = {
+      id: db.nextRecurringId++,
+      ...data,
+      createdAt: new Date().toISOString(),
+    };
+    db.recurring.unshift(item);
+    await persist();
+    return item;
   },
 };

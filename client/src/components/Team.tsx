@@ -46,15 +46,15 @@ export default function Team() {
     >
       <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {TEAM.map((m) => (
-          <li key={m.name + m.role} className="rounded-2xl border border-stone-200 bg-stone-50 p-5">
+          <li key={m.name + m.role} className="rounded-3xl border border-slate-200 bg-slate-50/70 p-5 transition hover:border-indigo-200 hover:shadow-md">
             <div
-              className="grid h-14 w-14 place-items-center rounded-full bg-emerald-700 text-lg font-bold text-white"
+              className="grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-indigo-600 to-fuchsia-600 text-lg font-bold text-white shadow-sm"
               aria-hidden
             >
               {initials(m.name)}
             </div>
-            <h3 className="mt-4 text-lg font-bold text-stone-900">{m.name}</h3>
-            <p className="text-sm font-semibold text-emerald-800">{m.role}</p>
+            <h3 className="mt-4 text-lg font-bold text-slate-900">{m.name}</h3>
+            <p className="text-sm font-semibold text-indigo-700">{m.role}</p>
             <dl className="mt-3 space-y-1 text-sm text-stone-700">
               <div className="flex gap-1.5">
                 <dt className="font-medium">USN:</dt>
@@ -95,8 +95,8 @@ export default function Team() {
         ))}
       </ul>
 
-      <div className="mt-8 rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
-        <h3 className="text-lg font-bold text-stone-900">Academic details</h3>
+      <div className="mt-8 rounded-3xl border border-indigo-200 bg-indigo-50/60 p-6">
+        <h3 className="text-lg font-bold text-slate-900">Academic details</h3>
         <dl className="mt-4 grid gap-4 sm:grid-cols-2">
           {meta.map(({ icon: Icon, label, value }) => (
             <div key={label} className="flex gap-3">

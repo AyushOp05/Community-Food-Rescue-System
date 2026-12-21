@@ -166,7 +166,7 @@ export default function Feedback({ onSubmitted }: { onSubmitted: () => void }) {
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 font-semibold text-white shadow hover:bg-emerald-800 disabled:opacity-70"
+            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-3 font-semibold text-white shadow-[0_8px_20px_rgba(79,70,229,0.28)] transition hover:from-blue-700 hover:to-indigo-700 disabled:opacity-70"
           >
             {submitting ? <Spinner /> : <Send className="h-4 w-4" aria-hidden />}
             {submitting ? 'Sending...' : 'Send feedback'}
@@ -174,8 +174,8 @@ export default function Feedback({ onSubmitted }: { onSubmitted: () => void }) {
         </form>
 
         <div>
-          <h3 className="flex items-center gap-2 text-lg font-bold text-stone-900">
-            <MessageSquareHeart className="h-5 w-5 text-emerald-700" aria-hidden />
+          <h3 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+            <MessageSquareHeart className="h-5 w-5 text-indigo-600" aria-hidden />
             What people are saying
           </h3>
           {items.length === 0 ? (

@@ -1,7 +1,10 @@
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Cloud, Gauge, Scale, Soup, Users } from 'lucide-react'
+import { Award, Cloud, Download, Flame, Gauge, Scale, Soup, Users } from 'lucide-react'
+import { getLeaderboard } from '../api'
+import { useAuth } from '../hooks/useAuth'
 import { useCountUp } from '../hooks/useCountUp'
-import type { Stats } from '../types'
+import type { LeaderboardEntry, Stats } from '../types'
 import { formatNumber } from '../utils'
 import { ProgressBar, Section } from './ui'
 
@@ -22,14 +25,14 @@ function Metric({
 }) {
   const shown = useCountUp(value)
   return (
-    <div className="rounded-2xl border border-emerald-800 bg-emerald-900/60 p-5">
-      <div className="text-emerald-300">{icon}</div>
+    <div className="rounded-3xl border border-white/10 bg-white/5 p-5 backdrop-blur-xs transition hover:border-cyan-400/30">
+      <div className="text-cyan-300">{icon}</div>
       <p className="mt-3 text-4xl font-extrabold tabular-nums text-white">
         {loaded ? formatNumber(shown) : '-'}
-        {loaded && suffix && <span className="ml-1 text-xl font-bold text-emerald-200">{suffix}</span>}
+        {loaded && suffix && <span className="ml-1 text-xl font-bold text-indigo-200">{suffix}</span>}
       </p>
-      <p className="mt-1 font-medium text-emerald-50">{label}</p>
-      {note && <p className="mt-1 text-xs text-emerald-200">{note}</p>}
+      <p className="mt-1 font-medium text-indigo-50">{label}</p>
+      {note && <p className="mt-1 text-xs text-indigo-200/75">{note}</p>}
     </div>
   )
 }
@@ -50,9 +53,34 @@ const TARGETS = [
 ]
 
 export default function Impact({ stats }: { stats: Stats | null }) {
+  const { user } = useAuth()
+  const [leaders, setLeaders] = useState<LeaderboardEntry[]>([])
   const loaded = stats !== null
   const categories = Object.entries(stats?.byCategory ?? {}).filter(([, n]) => n > 0)
   const maxCat = Math.max(1, ...categories.map(([, n]) => n))
+
+  useEffect(() => {
+    getLeaderboard().then(setLeaders).catch(() => {})
+  }, [stats])
+
+  function downloadCertificate() {
+    const recipient = user?.name || leaders[0]?.name || 'Community Volunteer'
+    const meals = stats?.mealsRescued ?? 0
+    const html = `<!doctype html><html><body style="font-family:sans-serif;padding:48px;text-align:center;border:8px solid #4f46e5;margin:24px;">
+      <h1 style="color:#312e81;margin-bottom:8px;">Certificate of Food Rescue Impact</h1>
+      <p style="color:#475569;">Presented to</p>
+      <h2 style="font-size:32px;color:#0f172a;margin:12px 0;">${recipient}</h2>
+      <p style="color:#334155;max-width:520px;margin:0 auto 24px;">For active contribution to the Community Food Rescue System, helping rescue <strong>${meals}</strong> meals and reduce avoidable food waste.</p>
+      <p style="color:#64748b;font-size:12px;">Issued on ${new Date().toLocaleDateString()}</p>
+    </body></html>`
+    const blob = new Blob([html], { type: 'text/html' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `food-rescue-certificate-${recipient.toLowerCase().replace(/\s+/g, '-')}.html`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
 
   return (
     <Section
@@ -70,43 +98,88 @@ export default function Impact({ stats }: { stats: Stats | null }) {
       </div>
 
       <div className="mt-10 grid gap-8 lg:grid-cols-2">
-        <div className="rounded-2xl border border-emerald-800 bg-emerald-900/60 p-6">
+        <div className="rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur-xs">
           <h3 className="flex items-center gap-2 text-lg font-bold text-white">
-            <Soup className="h-5 w-5 text-emerald-300" aria-hidden />
+            <Soup className="h-5 w-5 text-cyan-300" aria-hidden />
             Live pipeline
           </h3>
           <div className="mt-5 space-y-4">
-            <ProgressBar dark label="Resolution rate (delivered / all listings)" value={stats?.resolutionRate ?? 0} color="bg-emerald-400" />
+            <ProgressBar dark label="Resolution rate (delivered / all listings)" value={stats?.resolutionRate ?? 0} color="bg-cyan-400" />
             {categories.map(([name, count]) => (
               <ProgressBar
                 dark
                 key={name}
                 label={`${name} (${count})`}
                 value={Math.round((count / maxCat) * 100)}
-                color="bg-amber-300"
+                color="bg-fuchsia-400"
               />
             ))}
           </div>
           {stats && (
-            <p className="mt-5 text-sm text-emerald-100">
+            <p className="mt-5 text-sm text-indigo-100/85">
               {stats.pending} available, {stats.inProgress} in progress, {stats.resolvedIssues} delivered.
               Average feedback rating: {stats.feedbackCount ? `${stats.averageRating} / 5` : 'no ratings yet'}.
             </p>
           )}
         </div>
 
-        <div className="rounded-2xl border border-emerald-800 bg-emerald-900/60 p-6">
+        <div className="rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur-xs">
           <h3 className="text-lg font-bold text-white">Project targets</h3>
-          <p className="mt-1 text-sm text-emerald-200">
+          <p className="mt-1 text-sm text-indigo-200/80">
             Design goals we are aiming for. These are targets, not measured results.
           </p>
           <div className="mt-5 space-y-4">
             {TARGETS.map((t) => (
-              <ProgressBar dark key={t.label} label={t.label} value={t.value} color="bg-sky-300" />
+              <ProgressBar dark key={t.label} label={t.label} value={t.value} color="bg-indigo-400" />
             ))}
           </div>
         </div>
       </div>
+
+      {leaders.length > 0 && (
+        <div className="mt-10 rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur-xs">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 className="flex items-center gap-2 text-lg font-bold text-white">
+                <Award className="h-5 w-5 text-cyan-300" aria-hidden />
+                Volunteer Leaderboard &amp; Certificates
+              </h3>
+              <p className="mt-1 text-sm text-indigo-200/80">
+                Top community rescuers by meals delivered and active streaks.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={downloadCertificate}
+              className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#0e0a36] shadow hover:bg-cyan-100"
+            >
+              <Download className="h-4 w-4 text-indigo-700" aria-hidden />
+              Download Impact Certificate
+            </button>
+          </div>
+          <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {leaders.map((l, idx) => (
+              <li
+                key={l.name}
+                className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 px-4 py-3"
+              >
+                <div>
+                  <p className="font-bold text-white">
+                    #{idx + 1} {l.name}
+                  </p>
+                  <p className="text-xs text-indigo-200/80">
+                    {l.meals} meals · {l.rescues} rescue{l.rescues === 1 ? '' : 's'}
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 rounded-full bg-fuchsia-500/20 px-2.5 py-1 text-xs font-semibold text-fuchsia-200">
+                  <Flame className="h-3.5 w-3.5" aria-hidden />
+                  {l.streakDays}d streak
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <h3 className="mt-14 text-xl font-bold text-white">UN Sustainable Development Goals</h3>
       <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
