@@ -69,7 +69,8 @@ export const TEAM: TeamMember[] = [
 export const NAV_LINKS = [
   { href: '#problem', label: 'Problem' },
   { href: '#report', label: 'Live Tool' },
-  { href: '#dashboard', label: 'Community Dashboard' },
+  { href: '#map', label: 'Live Map' },
+  { href: '#dashboard', label: 'Dashboard' },
   { href: '#impact', label: 'Impact' },
   { href: '#team', label: 'Team' },
 ]

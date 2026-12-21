@@ -1,7 +1,10 @@
 // Realistic starter data so the app is useful the moment it boots.
 // Timestamps are generated relative to "now" so the dashboard always looks fresh.
 
+import { hashPassword } from "./auth.js";
+
 const minutesAgo = (m) => new Date(Date.now() - m * 60_000).toISOString();
+const hoursFromNow = (h) => new Date(Date.now() + h * 3_600_000).toISOString();
 
 export function buildSeed() {
   const records = [
@@ -16,6 +19,11 @@ export function buildSeed() {
       servings: 60,
       status: "pending",
       supportCount: 14,
+      lat: 12.9756,
+      lng: 77.6066,
+      destinationPlaceId: 1,
+      preparedAt: minutesAgo(25),
+      expiresAt: hoursFromNow(1.5),
       createdAt: minutesAgo(25),
       updatedAt: minutesAgo(25),
     },
@@ -30,6 +38,11 @@ export function buildSeed() {
       servings: 40,
       status: "pending",
       supportCount: 9,
+      lat: 13.0998,
+      lng: 77.5963,
+      destinationPlaceId: 2,
+      preparedAt: minutesAgo(70),
+      expiresAt: hoursFromNow(10),
       createdAt: minutesAgo(70),
       updatedAt: minutesAgo(70),
     },
@@ -44,6 +57,14 @@ export function buildSeed() {
       servings: 35,
       status: "in_progress",
       supportCount: 21,
+      lat: 13.1338,
+      lng: 77.5681,
+      destinationPlaceId: 2,
+      claimedByName: "Aarav Volunteer",
+      preparedAt: minutesAgo(130),
+      expiresAt: hoursFromNow(2),
+      departedAt: minutesAgo(12),
+      etaAt: hoursFromNow(0.3),
       createdAt: minutesAgo(130),
       updatedAt: minutesAgo(40),
     },
@@ -58,6 +79,10 @@ export function buildSeed() {
       servings: 160,
       status: "in_progress",
       supportCount: 17,
+      lat: 13.0358,
+      lng: 77.597,
+      destinationPlaceId: 3,
+      claimedByName: "Aarav Volunteer",
       createdAt: minutesAgo(210),
       updatedAt: minutesAgo(95),
     },
@@ -72,6 +97,9 @@ export function buildSeed() {
       servings: 120,
       status: "resolved",
       supportCount: 33,
+      lat: 12.9716,
+      lng: 77.5946,
+      destinationPlaceId: 1,
       createdAt: minutesAgo(60 * 20),
       updatedAt: minutesAgo(60 * 18),
     },
@@ -86,6 +114,9 @@ export function buildSeed() {
       servings: 90,
       status: "resolved",
       supportCount: 12,
+      lat: 12.9822,
+      lng: 77.6412,
+      destinationPlaceId: 4,
       createdAt: minutesAgo(60 * 30),
       updatedAt: minutesAgo(60 * 27),
     },
@@ -100,6 +131,9 @@ export function buildSeed() {
       servings: 80,
       status: "resolved",
       supportCount: 18,
+      lat: 13.0622,
+      lng: 77.5871,
+      destinationPlaceId: 3,
       createdAt: minutesAgo(60 * 44),
       updatedAt: minutesAgo(60 * 41),
     },
@@ -114,6 +148,11 @@ export function buildSeed() {
       servings: 100,
       status: "pending",
       supportCount: 26,
+      lat: 12.9778,
+      lng: 77.5713,
+      destinationPlaceId: 1,
+      preparedAt: minutesAgo(15),
+      expiresAt: hoursFromNow(3),
       createdAt: minutesAgo(15),
       updatedAt: minutesAgo(15),
     },
@@ -128,6 +167,9 @@ export function buildSeed() {
       servings: 45,
       status: "resolved",
       supportCount: 11,
+      lat: 13.0475,
+      lng: 77.6212,
+      destinationPlaceId: 4,
       createdAt: minutesAgo(60 * 52),
       updatedAt: minutesAgo(60 * 50),
     },
@@ -160,5 +202,134 @@ export function buildSeed() {
     },
   ];
 
-  return { records, feedback, nextRecordId: 10, nextFeedbackId: 4 };
+  const eatingPlaces = [
+    {
+      id: 1,
+      name: "Old Town Community Kitchen & Shelter",
+      address: "KR Market / Chickpet Main Rd, Bengaluru",
+      lat: 12.9634,
+      lng: 77.5772,
+      openHours: "12:00 PM - 2:30 PM & 6:30 PM - 9:30 PM",
+      capacityServings: 200,
+    },
+    {
+      id: 2,
+      name: "Yelahanka Hope Night Shelter",
+      address: "Yelahanka Old Town, Near Bus Stand",
+      lat: 13.1007,
+      lng: 77.5963,
+      openHours: "6:00 PM - 10:00 PM",
+      capacityServings: 120,
+    },
+    {
+      id: 3,
+      name: "Hebbal Seva Annadanam Center",
+      address: "Hebbal Ring Road Service Lane",
+      lat: 13.0355,
+      lng: 77.5912,
+      openHours: "11:30 AM - 3:00 PM & 7:00 PM - 9:00 PM",
+      capacityServings: 150,
+    },
+    {
+      id: 4,
+      name: "Indiranagar Community Fridge & Kitchen",
+      address: "100 Feet Road, Indiranagar",
+      lat: 12.9784,
+      lng: 77.6408,
+      openHours: "Open 24 hours (Fridge) / Meals 7 PM - 9 PM",
+      capacityServings: 80,
+    },
+    {
+      id: 5,
+      name: "BMSIT Student Outreach Pantry",
+      address: "Avalahalli, Doddaballapur Main Rd, Yelahanka",
+      lat: 13.1339,
+      lng: 77.568,
+      openHours: "9:00 AM - 6:00 PM",
+      capacityServings: 100,
+    },
+  ];
+
+  const users = [
+    {
+      id: 1,
+      name: "Rohit Mehra",
+      email: "donor@foodrescue.local",
+      role: "donor",
+      organization: "Shanti Banquet Hall",
+      passwordHash: hashPassword("demo1234"),
+      createdAt: minutesAgo(60 * 72),
+    },
+    {
+      id: 2,
+      name: "Aarav Volunteer",
+      email: "volunteer@foodrescue.local",
+      role: "volunteer",
+      organization: "BMSIT Rescue Squad",
+      passwordHash: hashPassword("demo1234"),
+      createdAt: minutesAgo(60 * 72),
+    },
+    {
+      id: 3,
+      name: "Meera Iyer",
+      email: "shelter@foodrescue.local",
+      role: "receiver",
+      organization: "Old Town Community Kitchen",
+      passwordHash: hashPassword("demo1234"),
+      createdAt: minutesAgo(60 * 72),
+    },
+  ];
+
+  const alerts = [
+    {
+      id: 1,
+      kind: "urgent",
+      message: "Urgent cooked meal: Wedding hall surplus (60 servings) needs pickup within 1.5 hrs.",
+      createdAt: minutesAgo(20),
+    },
+    {
+      id: 2,
+      kind: "departed",
+      message: "Aarav Volunteer departed with Hostel mess - extra dal rice (35 servings) -> Yelahanka Hope Night Shelter.",
+      createdAt: minutesAgo(12),
+    },
+  ];
+
+  const recurring = [
+    {
+      id: 1,
+      donorName: "Boys Hostel Block B Mess",
+      category: "Cooked Meals",
+      frequency: "Daily",
+      windowTime: "9:30 PM",
+      servings: 35,
+      location: "Boys Hostel Block B, City Engineering College",
+      createdAt: minutesAgo(60 * 24),
+    },
+    {
+      id: 2,
+      donorName: "Daily Bake",
+      category: "Bakery",
+      frequency: "Weekdays",
+      windowTime: "8:45 PM",
+      servings: 40,
+      location: "Daily Bake, Sector 14 Market",
+      createdAt: minutesAgo(60 * 24),
+    },
+  ];
+
+  return {
+    records,
+    feedback,
+    eatingPlaces,
+    users,
+    alerts,
+    recurring,
+    nextRecordId: 10,
+    nextFeedbackId: 4,
+    nextPlaceId: 6,
+    nextUserId: 4,
+    nextAlertId: 3,
+    nextRecurringId: 3,
+  };
 }

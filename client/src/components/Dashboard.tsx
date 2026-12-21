@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import {
+  Bell,
   CheckCheck,
   Clock,
   HandHeart,
+  KeyRound,
   MapPin,
   RefreshCw,
   RotateCcw,
@@ -13,12 +15,12 @@ import {
   AlertTriangle,
   Truck,
 } from 'lucide-react'
-import { getRecords, isCancel, parseError, updateRecord } from '../api'
+import { getAlerts, getRecords, isCancel, parseError, updateRecord } from '../api'
 import { CATEGORIES } from '../types'
-import type { FoodRecord, Status } from '../types'
+import type { AlertEntry, FoodRecord, Status } from '../types'
 import { Section, Spinner, StatusBadge } from './ui'
 import { useToast } from './Toast'
-import { cx, readStorage, timeAgo, writeStorage } from '../utils'
+import { cx, formatClockTime, formatCountdown, readStorage, timeAgo, writeStorage } from '../utils'
 
 const STATUS_FILTERS: { value: Status | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -32,10 +34,12 @@ const SUPPORT_KEY = 'food-rescue:supported'
 export default function Dashboard({
   version,
   onChanged,
+  onTrack,
 }: {
   /** Bumps whenever something elsewhere changed (e.g. a new report) so we refetch. */
   version: number
   onChanged: () => void
+  onTrack?: (id: number) => void
 }) {
   const toast = useToast()
   const [status, setStatus] = useState<Status | 'all'>('all')
@@ -45,6 +49,8 @@ export default function Dashboard({
   const [tick, setTick] = useState(0)
 
   const [records, setRecords] = useState<FoodRecord[] | null>(null)
+  const [alerts, setAlerts] = useState<AlertEntry[]>([])
+  const [otpInputs, setOtpInputs] = useState<Record<number, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [busyId, setBusyId] = useState<number | null>(null)
@@ -79,6 +85,7 @@ export default function Dashboard({
       .finally(() => {
         if (!ctrl.signal.aborted) setLoading(false)
       })
+    getAlerts(ctrl.signal).then(setAlerts).catch(() => {})
     return () => ctrl.abort()
   }, [status, category, debounced, version, tick])
 
@@ -92,7 +99,7 @@ export default function Dashboard({
 
   async function act(
     record: FoodRecord,
-    patch: { status?: Status; upvote?: true },
+    patch: { status?: Status; upvote?: true; otp?: string },
     successMessage: string,
   ): Promise<boolean> {
     setBusyId(record.id)
@@ -132,6 +139,23 @@ export default function Dashboard({
       intro="Live data from the API. Claim a pickup, mark it delivered, or show support so listings get noticed."
       tone="white"
     >
+      {alerts.length > 0 && (
+        <div className="mb-5 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3.5">
+          <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-indigo-800">
+            <Bell className="h-3.5 w-3.5" aria-hidden />
+            Instant Alerts
+          </p>
+          <ul className="space-y-1 text-xs text-slate-800">
+            {alerts.slice(0, 2).map((a) => (
+              <li key={a.id} className="flex items-center justify-between gap-2">
+                <span>{a.message}</span>
+                <span className="shrink-0 text-slate-500">{timeAgo(a.createdAt)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* Filters */}
       <div className="flex flex-col gap-4 rounded-2xl border border-stone-200 bg-stone-50 p-4 lg:flex-row lg:items-end">
         <div className="flex-1">
@@ -257,20 +281,69 @@ export default function Dashboard({
           {records.map((r) => {
             const busy = busyId === r.id
             const alreadySupported = supported.includes(r.id)
+            const countdown = r.status !== 'resolved' ? formatCountdown(r.expiresAt) : null
             return (
               <li
                 key={r.id}
                 className="flex flex-col rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="rounded-md bg-stone-100 px-2 py-0.5 text-xs font-semibold text-stone-800">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-800">
                     {r.category}
                   </span>
-                  <StatusBadge status={r.status} />
+                  <div className="flex items-center gap-1.5">
+                    {countdown && (
+                      <span
+                        className={cx(
+                          'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                          countdown.expired
+                            ? 'bg-rose-100 text-rose-800'
+                            : countdown.urgent
+                              ? 'bg-amber-100 text-amber-900'
+                              : 'bg-cyan-50 text-cyan-900',
+                        )}
+                      >
+                        <Clock className="h-3 w-3" aria-hidden />
+                        {countdown.label}
+                      </span>
+                    )}
+                    <StatusBadge status={r.status} />
+                  </div>
                 </div>
 
                 <h3 className="mt-3 text-lg font-bold leading-snug text-stone-900">{r.title}</h3>
+                {r.photoUrl && (
+                  <img
+                    src={r.photoUrl}
+                    alt={r.title}
+                    className="mt-2.5 h-32 w-full rounded-xl object-cover"
+                  />
+                )}
                 <p className="mt-2 line-clamp-3 text-sm text-stone-700">{r.description}</p>
+                {(r.dietaryType || (r.safetyTags && r.safetyTags.length > 0)) && (
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {r.dietaryType && (
+                      <span
+                        className={cx(
+                          'rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                          r.dietaryType === 'Veg'
+                            ? 'bg-emerald-50 text-emerald-800'
+                            : 'bg-rose-50 text-rose-800',
+                        )}
+                      >
+                        {r.dietaryType}
+                      </span>
+                    )}
+                    {r.safetyTags?.map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
 
                 <dl className="mt-4 space-y-1.5 text-sm text-stone-700">
                   <div className="flex items-start gap-2">
@@ -295,26 +368,66 @@ export default function Dashboard({
                       <time dateTime={r.createdAt}>{timeAgo(r.createdAt)}</time>
                     </dd>
                   </div>
+                  {r.status === 'in_progress' && (
+                    <>
+                      <div className="flex items-start gap-2 font-medium text-amber-800">
+                        <dt className="sr-only">Departure and ETA</dt>
+                        <Truck className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden />
+                        <dd>
+                          {r.claimedByName ? `Claimed by ${r.claimedByName}` : 'Pickup in progress'}
+                          {r.departedAt && ` · Departed ${formatClockTime(r.departedAt)}`}
+                          {r.etaAt && ` · ETA ${formatClockTime(r.etaAt)}`}
+                        </dd>
+                      </div>
+                      {r.handoffOtp && (
+                        <div className="flex items-center gap-2 font-semibold text-indigo-800">
+                          <dt className="sr-only">Handoff OTP</dt>
+                          <KeyRound className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden />
+                          <dd>Handoff OTP: {r.handoffOtp}</dd>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {r.status === 'resolved' && r.deliveredAt && (
+                    <div className="flex items-center gap-2 font-medium text-indigo-800">
+                      <dt className="sr-only">Delivered at</dt>
+                      <CheckCheck className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden />
+                      <dd>Delivered at {formatClockTime(r.deliveredAt)}</dd>
+                    </div>
+                  )}
                 </dl>
 
-                <div className="mt-auto flex items-center justify-between gap-2 pt-5">
-                  <button
-                    type="button"
-                    onClick={() => support(r)}
-                    disabled={busy || alreadySupported}
-                    aria-pressed={alreadySupported}
-                    aria-label={`Support this listing, ${r.supportCount} supporters`}
-                    className={cx(
-                      'inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold',
-                      alreadySupported
-                        ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
-                        : 'border-stone-300 bg-white text-stone-800 hover:bg-stone-100',
-                      'disabled:cursor-not-allowed disabled:opacity-80',
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-5">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => support(r)}
+                      disabled={busy || alreadySupported}
+                      aria-pressed={alreadySupported}
+                      aria-label={`Support this listing, ${r.supportCount} supporters`}
+                      className={cx(
+                        'inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold',
+                        alreadySupported
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                          : 'border-stone-300 bg-white text-stone-800 hover:bg-stone-100',
+                        'disabled:cursor-not-allowed disabled:opacity-80',
+                      )}
+                    >
+                      <ThumbsUp className="h-4 w-4" aria-hidden />
+                      {r.supportCount}
+                    </button>
+                    {onTrack && typeof r.lat === 'number' && typeof r.lng === 'number' && (
+                      <button
+                        type="button"
+                        onClick={() => onTrack(r.id)}
+                        title="Track on Live Map"
+                        className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+                      >
+                        <MapPin className="h-3.5 w-3.5" aria-hidden />
+                        Track
+                      </button>
                     )}
-                  >
-                    <ThumbsUp className="h-4 w-4" aria-hidden />
-                    {r.supportCount}
-                  </button>
+                  </div>
 
                   {r.status === 'pending' && (
                     <button
@@ -323,22 +436,47 @@ export default function Dashboard({
                       onClick={() =>
                         act(r, { status: 'in_progress' }, `You claimed "${r.title}". Thank you!`)
                       }
-                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-70"
+                      className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-70"
                     >
                       {busy ? <Spinner /> : <HandHeart className="h-4 w-4" aria-hidden />}
                       Claim pickup
                     </button>
                   )}
                   {r.status === 'in_progress' && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => act(r, { status: 'resolved' }, 'Marked as delivered. Great work!')}
-                      className="inline-flex items-center gap-2 rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-70"
-                    >
-                      {busy ? <Spinner /> : <CheckCheck className="h-4 w-4" aria-hidden />}
-                      Mark delivered
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {r.handoffOtp && (
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={4}
+                          placeholder="OTP"
+                          aria-label="4-digit handoff OTP"
+                          value={otpInputs[r.id] ?? ''}
+                          onChange={(e) =>
+                            setOtpInputs((prev) => ({ ...prev, [r.id]: e.target.value }))
+                          }
+                          className="w-16 rounded-lg border border-slate-300 px-2 py-2 text-center text-xs font-bold tracking-widest"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          act(
+                            r,
+                            {
+                              status: 'resolved',
+                              ...(r.handoffOtp ? { otp: otpInputs[r.id] ?? '' } : {}),
+                            },
+                            'Marked as delivered. Great work!',
+                          )
+                        }
+                        className="inline-flex items-center gap-2 rounded-lg bg-sky-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-sky-800 disabled:opacity-70"
+                      >
+                        {busy ? <Spinner /> : <CheckCheck className="h-4 w-4" aria-hidden />}
+                        Mark delivered
+                      </button>
+                    </div>
                   )}
                   {r.status === 'resolved' && (
                     <button

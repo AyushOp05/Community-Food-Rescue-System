@@ -24,15 +24,16 @@ export function Section({
       id={id}
       className={cx(
         'py-16 sm:py-20',
+        tone === 'light' && 'bg-slate-50/70',
         tone === 'white' && 'bg-white',
-        dark && 'bg-emerald-950 text-emerald-50',
+        dark && 'bg-[#090726] text-indigo-50',
       )}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <p
           className={cx(
             'text-sm font-semibold uppercase tracking-wider',
-            dark ? 'text-emerald-300' : 'text-emerald-700',
+            dark ? 'text-cyan-300' : 'text-indigo-600',
           )}
         >
           {eyebrow}
@@ -40,13 +41,13 @@ export function Section({
         <h2
           className={cx(
             'mt-2 max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl',
-            dark ? 'text-white' : 'text-stone-900',
+            dark ? 'text-white' : 'text-slate-900',
           )}
         >
           {title}
         </h2>
         {intro && (
-          <p className={cx('mt-3 max-w-3xl text-lg', dark ? 'text-emerald-100' : 'text-stone-600')}>
+          <p className={cx('mt-3 max-w-3xl text-lg', dark ? 'text-indigo-100/80' : 'text-slate-600')}>
             {intro}
           </p>
         )}

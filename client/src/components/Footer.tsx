@@ -5,11 +5,11 @@ const YEAR = new Date().getFullYear()
 
 export default function Footer() {
   return (
-    <footer className="bg-stone-900 text-stone-300">
+    <footer className="bg-[#07051e] text-indigo-200/80">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-3">
         <div>
           <p className="flex items-center gap-2 text-lg font-bold text-white">
-            <HeartHandshake className="h-5 w-5 text-emerald-400" aria-hidden />
+            <HeartHandshake className="h-5 w-5 text-cyan-300" aria-hidden />
             {PROJECT.name}
           </p>
           <p className="mt-2 text-sm">{PROJECT.tagline}</p>
@@ -32,7 +32,7 @@ export default function Footer() {
                 href={PROJECT.repoUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-1 inline-flex items-center gap-1.5 text-emerald-300 underline underline-offset-2 hover:text-emerald-200"
+                className="mt-1 inline-flex items-center gap-1.5 text-cyan-300 underline underline-offset-2 hover:text-cyan-200"
               >
                 GitHub repository
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden />
@@ -44,7 +44,7 @@ export default function Footer() {
           </p>
         </div>
       </div>
-      <div className="border-t border-stone-800 py-4 text-center text-xs text-stone-400">
+      <div className="border-t border-white/10 py-4 text-center text-xs text-indigo-300/70">
         &copy; {YEAR} {PROJECT.name}. Academic project, all rights reserved by the team.
       </div>
     </footer>

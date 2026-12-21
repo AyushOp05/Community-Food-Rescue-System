@@ -65,6 +65,69 @@ export function validateNewRecord(body = {}) {
   }
   if (value.servings === undefined) value.servings = 1;
 
+  // Optional coordinates for the map
+  if (body.lat !== undefined && body.lat !== null && body.lat !== "") {
+    const lat = Number(body.lat);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+      errors.lat = "Latitude must be between -90 and 90.";
+    } else {
+      value.lat = Number(lat.toFixed(6));
+    }
+  }
+  if (body.lng !== undefined && body.lng !== null && body.lng !== "") {
+    const lng = Number(body.lng);
+    if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+      errors.lng = "Longitude must be between -180 and 180.";
+    } else {
+      value.lng = Number(lng.toFixed(6));
+    }
+  }
+  if (
+    body.destinationPlaceId !== undefined &&
+    body.destinationPlaceId !== null &&
+    body.destinationPlaceId !== ""
+  ) {
+    const pid = Number(body.destinationPlaceId);
+    if (!Number.isInteger(pid) || pid < 1) {
+      errors.destinationPlaceId = "Invalid eating place selected.";
+    } else {
+      value.destinationPlaceId = pid;
+    }
+  }
+
+  // Food readiness & expiry timings
+  const nowMs = Date.now();
+  const preparedMs = body.preparedAt ? Date.parse(body.preparedAt) : nowMs;
+  value.preparedAt = Number.isFinite(preparedMs) ? new Date(preparedMs).toISOString() : new Date(nowMs).toISOString();
+
+  if (body.expiresAt) {
+    const expMs = Date.parse(body.expiresAt);
+    if (Number.isFinite(expMs)) {
+      value.expiresAt = new Date(expMs).toISOString();
+    }
+  }
+  if (!value.expiresAt) {
+    const hours = Number(body.bestBeforeHours);
+    const validHours =
+      Number.isFinite(hours) && hours >= 1 && hours <= 72
+        ? hours
+        : value.category === "Cooked Meals"
+          ? 4
+          : value.category === "Bakery"
+            ? 12
+            : 24;
+    value.expiresAt = new Date(Date.parse(value.preparedAt) + validHours * 3_600_000).toISOString();
+  }
+
+  // Dietary & safety tags + optional photo
+  value.dietaryType = body.dietaryType === "Non-Veg" ? "Non-Veg" : "Veg";
+  value.safetyTags = Array.isArray(body.safetyTags)
+    ? body.safetyTags.filter((t) => typeof t === "string" && t.trim()).slice(0, 6)
+    : [];
+  if (typeof body.photoUrl === "string" && body.photoUrl.trim().length > 0 && body.photoUrl.length <= 250_000) {
+    value.photoUrl = body.photoUrl.trim();
+  }
+
   return { errors, value };
 }
 
@@ -116,5 +179,72 @@ export function validateFeedback(body = {}) {
 
   if (value.name.length > 80) errors.name = "Name must be 80 characters or fewer.";
 
+  return { errors, value };
+}
+
+export const USER_ROLES = ["donor", "volunteer", "receiver"];
+
+export function validateRegister(body = {}) {
+  const errors = {};
+  const value = {
+    name: str(body.name),
+    email: str(body.email).toLowerCase(),
+    password: typeof body.password === "string" ? body.password : "",
+    role: str(body.role) || "volunteer",
+    organization: str(body.organization),
+  };
+
+  if (!value.name || value.name.length < 2) errors.name = "Name must be at least 2 characters.";
+  else if (value.name.length > 80) errors.name = "Name must be 80 characters or fewer.";
+
+  if (!value.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.email)) {
+    errors.email = "Enter a valid email address.";
+  }
+
+  if (!value.password || value.password.length < 6) {
+    errors.password = "Password must be at least 6 characters.";
+  }
+
+  if (!USER_ROLES.includes(value.role)) {
+    errors.role = `Role must be one of: ${USER_ROLES.join(", ")}.`;
+  }
+
+  if (value.organization.length > 100) {
+    errors.organization = "Organization must be 100 characters or fewer.";
+  }
+
+  return { errors, value };
+}
+
+export function validateLogin(body = {}) {
+  const errors = {};
+  const value = {
+    email: str(body.email).toLowerCase(),
+    password: typeof body.password === "string" ? body.password : "",
+  };
+  if (!value.email) errors.email = "Email is required.";
+  if (!value.password) errors.password = "Password is required.";
+  return { errors, value };
+}
+
+export function validateNewPlace(body = {}) {
+  const errors = {};
+  const value = {
+    name: str(body.name),
+    address: str(body.address),
+    openHours: str(body.openHours) || "Open daily",
+    lat: Number(body.lat),
+    lng: Number(body.lng),
+    capacityServings: Number(body.capacityServings) || 100,
+  };
+
+  if (!value.name || value.name.length < 3) errors.name = "Place name is required.";
+  if (!value.address || value.address.length < 4) errors.address = "Address is required.";
+  if (!Number.isFinite(value.lat) || value.lat < -90 || value.lat > 90) {
+    errors.lat = "Valid latitude is required.";
+  }
+  if (!Number.isFinite(value.lng) || value.lng < -180 || value.lng > 180) {
+    errors.lng = "Valid longitude is required.";
+  }
   return { errors, value };
 }
